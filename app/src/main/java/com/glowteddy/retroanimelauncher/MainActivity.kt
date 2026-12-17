@@ -88,7 +88,7 @@ class MainActivity : Activity() {
         base("Aplicaciones")
         val search = EditText(this).apply {
             hint = "Buscar aplicaciones"
-            singleLine = true
+            setSingleLine(true)
             textSize = 16f
             setTextColor(skin.text)
             setHintTextColor(skin.text)
