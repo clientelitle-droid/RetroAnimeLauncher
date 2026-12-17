@@ -26,6 +26,7 @@ class MainActivity : Activity() {
     private var iconSize = 46
     private var gridColumns = 4
     private var showLabels = true
+    private var iconFrame = "Original"
     private var sortMode = "A-Z"
     private var allApps: List<ResolveInfo> = emptyList()
     private val prefs by lazy { getSharedPreferences("launcher_settings", MODE_PRIVATE) }
@@ -46,6 +47,7 @@ class MainActivity : Activity() {
         iconSize = prefs.getInt("icon_size", 46).coerceIn(32, 72)
         gridColumns = prefs.getInt("grid_columns", 4).coerceIn(3, 6)
         showLabels = prefs.getBoolean("show_labels", true)
+        iconFrame = prefs.getString("icon_frame", "Original") ?: "Original"
         sortMode = prefs.getString("sort_mode", "A-Z") ?: "A-Z"
         widgetIds.addAll(prefs.getString("widget_ids", "").orEmpty().split(",").mapNotNull { it.toIntOrNull() })
         refreshApps()
@@ -211,6 +213,15 @@ class MainActivity : Activity() {
         val icon = ImageView(this).apply {
             setImageDrawable(info.loadIcon(packageManager))
             scaleType = ImageView.ScaleType.FIT_CENTER
+            if (iconFrame != "Original") {
+                val shape = android.graphics.drawable.GradientDrawable()
+                shape.setColor(skin.surface)
+                shape.setStroke(dp(1), skin.accent)
+                shape.shape = if (iconFrame == "Circular") android.graphics.drawable.GradientDrawable.OVAL else android.graphics.drawable.GradientDrawable.RECTANGLE
+                if (iconFrame == "Rounded") shape.cornerRadius = dp(13).toFloat()
+                background = shape
+                setPadding(dp(5), dp(5), dp(5), dp(5))
+            }
         }
         tile.addView(icon, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)))
         if (showLabels) tile.addView(TextView(this).apply {
@@ -333,6 +344,15 @@ class MainActivity : Activity() {
             prefs.edit().putBoolean("show_labels", showLabels).apply()
             showSettings()
         }, LinearLayout.LayoutParams(-1, dp(44)))
+        body.addView(actionButton("Marco de iconos: $iconFrame") {
+            iconFrame = when (iconFrame) {
+                "Original" -> "Circular"
+                "Circular" -> "Rounded"
+                else -> "Original"
+            }
+            prefs.edit().putString("icon_frame", iconFrame).apply()
+            showSettings()
+        }, LinearLayout.LayoutParams(-1, dp(44)))
 
         body.addView(sectionTitle("DIAGNÓSTICO DEL DISPOSITIVO"))
         body.addView(note(deviceReport()))
@@ -367,10 +387,12 @@ class MainActivity : Activity() {
     private fun pickWidget() {
         val intent = Intent("android.appwidget.action.APPWIDGET_PICK")
         val id = widgetHost.allocateAppWidgetId()
+        pendingWidgetId = id
         intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
         try { startActivityForResult(intent, REQUEST_PICK_WIDGET) }
         catch (_: Exception) {
             widgetHost.deleteAppWidgetId(id)
+            pendingWidgetId = -1
             Toast.makeText(this, "El selector de widgets no está disponible en esta versión de Android.", Toast.LENGTH_LONG).show()
         }
     }
@@ -378,7 +400,8 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_PICK_WIDGET) {
-            val id = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) ?: -1
+            val returnedId = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) ?: -1
+            val id = if (returnedId >= 0) returnedId else pendingWidgetId
             if (resultCode == RESULT_OK && id >= 0) {
                 val info = widgetManager.getAppWidgetInfo(id)
                 if (info?.configure != null) {
@@ -391,8 +414,8 @@ class MainActivity : Activity() {
                     saveWidget(id)
                 }
             } else {
-                val allocated = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1) ?: -1
-                if (allocated >= 0) widgetHost.deleteAppWidgetId(allocated)
+                if (id >= 0) widgetHost.deleteAppWidgetId(id)
+                pendingWidgetId = -1
             }
         } else if (requestCode == REQUEST_CONFIGURE_WIDGET) {
             val id = pendingWidgetId
