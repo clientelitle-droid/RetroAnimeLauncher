@@ -344,20 +344,24 @@ class MainActivity : Activity() {
         val activityManager = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
         val memory = android.app.ActivityManager.MemoryInfo()
         activityManager.getMemoryInfo(memory)
-        val totalRam = memory.totalMem / (1024L * 1024L)
+        val totalRam = if (Build.VERSION.SDK_INT >= 16) memory.totalMem / (1024L * 1024L) else -1L
         val freeRam = memory.availMem / (1024L * 1024L)
         val stat = StatFs(Environment.getDataDirectory().path)
-        val block = stat.blockSizeLong
-        val freeStorage = stat.availableBlocksLong * block / (1024L * 1024L)
-        val totalStorage = stat.blockCountLong * block / (1024L * 1024L)
+        @Suppress("DEPRECATION")
+        val block = stat.blockSize.toLong()
+        @Suppress("DEPRECATION")
+        val freeStorage = stat.availableBlocks.toLong() * block / (1024L * 1024L)
+        @Suppress("DEPRECATION")
+        val totalStorage = stat.blockCount.toLong() * block / (1024L * 1024L)
         val density = resources.displayMetrics.densityDpi
-        val lowRam = activityManager.isLowRamDevice
+        val lowRam = Build.VERSION.SDK_INT >= 19 && activityManager.isLowRamDevice
         val advice = when {
-            lowRam || totalRam < 2048 -> "Recomendación: usa $gridColumns columnas, evita widgets pesados y mantén pocos accesos directos."
+            lowRam || (totalRam in 0L..2047L) -> "Recomendación: usa $gridColumns columnas, evita widgets pesados y mantén pocos accesos directos."
             freeStorage < 1024 -> "Recomendación: libera almacenamiento antes de instalar más aplicaciones."
             else -> "Recomendación: el equipo puede usar la distribución actual. Añade solo los widgets que realmente necesites."
         }
-        return "Modelo: ${Build.MANUFACTURER} ${Build.MODEL}\nAndroid: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\nRAM: ${totalRam} MB total · ${freeRam} MB disponibles\nAlmacenamiento: ${freeStorage} MB libres de ${totalStorage} MB\nDensidad: ${density} dpi\nModo de poca RAM: ${if (lowRam) "sí" else "no"}\n\n$advice"
+        val ramText = if (totalRam >= 0) "$totalRam MB total · $freeRam MB disponibles" else "total no disponible en esta versión · $freeRam MB disponibles"
+        return "Modelo: ${Build.MANUFACTURER} ${Build.MODEL}\nAndroid: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\nRAM: $ramText\nAlmacenamiento: ${freeStorage} MB libres de ${totalStorage} MB\nDensidad: ${density} dpi\nModo de poca RAM: ${if (lowRam) "sí" else "no"}\n\n$advice"
     }
 
     private fun pickWidget() {
