@@ -2,6 +2,7 @@ package com.glowteddy.retroanimelauncher
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SkinTest {
@@ -18,8 +19,8 @@ class SkinTest {
         Skin.values().forEach { skin ->
             assertNotNull(skin.title)
             assertNotNull(skin.subtitle)
-            assert(skin.title.isNotBlank())
-            assert(skin.subtitle.isNotBlank())
+            assertTrue(skin.title.isNotBlank())
+            assertTrue(skin.subtitle.isNotBlank())
         }
     }
 }
